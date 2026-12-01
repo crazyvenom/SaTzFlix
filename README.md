@@ -8,7 +8,7 @@ The preview includes first-run preferences, search, a single watchlist per insta
 
 Use Cinejoy's player controls inside SaTzFlix. Keep the full catalog and prevent playback taps from opening external websites or apps. Separate ads and pop-ups are excluded. Ads stitched into the video are accepted.
 
-Two short browser tests confirmed playback startup for Whalefall and Trinity S1E1. An Android phone playback-test APK now builds. The tester reported that the APK worked in MuMu Player instance 0. Physical phone and Android TV playback remain untested. The report did not specify which controls were exercised or whether separate ads, pop-ups, or external launches appeared.
+Two short browser tests confirmed playback startup for Whalefall and Trinity S1E1. An Android phone playback-test APK now builds. The tester reported that the APK worked in MuMu Player instance 0. Physical phone and Android TV playback remain untested. During that MuMu test, the tester saw no separate ads, pop-ups, or links that opened another app. The titles, controls exercised, and session length were not specified.
 
 [Phone layout](design-preview/Phone-preview.png) · [TV layout](design-preview/TV-preview.png) · [First-run screen](design-preview/First-run-preview.png)
 
