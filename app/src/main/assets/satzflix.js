@@ -2,6 +2,11 @@
   'use strict';
   if (window.top !== window || location.origin !== 'https://cinejoy.pk' || window.satzflixUI) return;
   const store = 'satzflix.v1.';
+  // Cinejoy checks this versioned acknowledgement before opening its notice.
+  try {
+    if (localStorage.getItem('cinejoy_notice_seen') === null)
+      localStorage.setItem('cinejoy_notice_seen', '2026-10-fixed-4k-no-ads');
+  } catch { /* The visible notice can still be dismissed below. */ }
   function read(key, fallback) {
     try { return JSON.parse(localStorage.getItem(store + key)) ?? fallback; }
     catch { return fallback; }
@@ -120,6 +125,12 @@
   }
   let prompted=false;
   function refresh() {
+    const notice = document.getElementById('notice-title');
+    if (notice?.textContent.trim() === 'Good news!') {
+      const body = notice.closest('.notice-body');
+      if (body?.textContent.includes('4K streaming is back, no buffering'))
+        body.querySelector('button')?.click();
+    }
     if (location.pathname.startsWith('/watch/')) return;
     for(const img of document.querySelectorAll('img[alt="Cinejoy"]')) {
       const home = img.closest('a,button');

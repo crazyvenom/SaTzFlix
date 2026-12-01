@@ -1,4 +1,4 @@
-﻿# SaTzFlix
+# SaTzFlix
 
 SaTzFlix 1.0 is a sideloadable Android app for phones and Android TV. It opens Cinejoy’s live homepage and in-app player, with a local shared watchlist, first-run preferences, and remote focus navigation. The catalog comes from the live website, so new titles can appear without an APK update. Playback and title availability depend on Cinejoy and its providers.
 
@@ -17,7 +17,7 @@ Use JDK 17, the Android SDK with Platform 35, and the checked-in Gradle wrapper.
 ./gradlew :app:assembleSideload :app:lintSideload
 ~~~
 
-On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/sideload/app-sideload.apk`. Version 1.0.0 uses package `app.satzflix.player`, version code 2, and requires Android 8.0 or newer. The sideload build disables debugging and uses the local Android debug signing identity to preserve upgrades from the earlier playback-test APK built on the same computer. A build on a different computer needs the same signing key to update it. A Play Store release needs a separate release-signing and distribution setup.
+On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/sideload/app-sideload.apk`. Version 1.0.1 uses package `app.satzflix.player`, version code 3, and requires Android 8.0 or newer. The sideload build disables debugging and uses the local Android debug signing identity to preserve upgrades from the earlier playback-test APK built on the same computer. A build on a different computer needs the same signing key to update it. A Play Store release needs a separate release-signing and distribution setup.
 
 ## Verification
 
