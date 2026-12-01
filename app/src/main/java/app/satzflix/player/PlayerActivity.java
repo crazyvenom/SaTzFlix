@@ -48,7 +48,7 @@ public final class PlayerActivity extends Activity {
     }
 
     private void loadAssets() {
-        try (BufferedReader rules = reader("adaway-hosts.txt"); BufferedReader ui = reader("satzflix.js")) {
+        try (BufferedReader rules = reader("adaway-hosts.txt"); BufferedReader ui = reader("satzflix.js"); BufferedReader subtitles = reader("english-subtitles.js")) {
             String line;
             while ((line = rules.readLine()) != null) {
                 if (line.startsWith("127.0.0.1 ") || line.startsWith("0.0.0.0 ")) {
@@ -64,6 +64,7 @@ public final class PlayerActivity extends Activity {
                     == Configuration.UI_MODE_TYPE_TELEVISION;
             script.append("window.__satzflixTV=").append(tv).append(";\n");
             while ((line = ui.readLine()) != null) script.append(line).append('\n');
+            while ((line = subtitles.readLine()) != null) script.append(line).append('\n');
             enhancements = script.toString();
         } catch (IOException e) { throw new IllegalStateException("Missing bundled assets", e); }
     }
