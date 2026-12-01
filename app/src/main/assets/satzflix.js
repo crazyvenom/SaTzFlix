@@ -181,6 +181,19 @@
   sheet.addEventListener('cancel', () => {
     if (sheet.getAttribute('aria-label') === 'Your home screen' && !read('order',null)) write('order',choices[0]);
   });
-  window.satzflixUI={back(){if(!sheet.open)return false;sheet.close();return true},preferences:preferenceSheet};
+  function back() {
+    if (sheet.open) { sheet.close(); return true; }
+    const menu = document.querySelector('.settings-popover[role="dialog"]');
+    if (!menu) return false;
+    const panel = [...menu.querySelectorAll('.menu-slide-panel')].at(-1);
+    const parent = panel?.querySelector('.menu-back-btn');
+    const title = panel?.querySelector('.menu-title-left')?.textContent.trim();
+    const toggle = ['Subtitles','Settings','Servers'].includes(title)
+        ? document.querySelector('button[aria-label="' + title + '"]') : null;
+    const control = parent || toggle;
+    if (control) control.click();
+    return Boolean(control);
+  }
+  window.satzflixUI={back,preferences:preferenceSheet};
   refresh();
 })();

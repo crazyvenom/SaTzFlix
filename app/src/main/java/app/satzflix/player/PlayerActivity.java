@@ -212,12 +212,33 @@ public final class PlayerActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (fullscreen != null) closeFullscreen();
-        else if (pageFailed) {
-            if (web.canGoBack()) web.goBack(); else finish();
-        } else web.evaluateJavascript("Boolean(window.satzflixUI && window.satzflixUI.back())", handled -> {
+        else if (pageFailed) navigateBack();
+        else web.evaluateJavascript("Boolean(window.satzflixUI && window.satzflixUI.back())", handled -> {
             if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
-            if (web.canGoBack()) web.goBack(); else finish();
+            navigateBack();
         });
+    }
+
+    private void navigateBack() {
+        if (web.canGoBack()) { web.goBack(); return; }
+        Uri current = Uri.parse(web.getUrl() == null ? ORIGIN : web.getUrl());
+        String path = current.getPath();
+        if (path != null && !path.isEmpty() && !path.equals("/")) {
+            // A player opened directly or via replaceState may have no WebView history.
+            java.util.List<String> parts = current.getPathSegments();
+            String target = "/";
+            if (parts.size() >= 3 && "watch".equals(parts.get(0)) && parts.get(2).matches("[0-9]+")) {
+                if ("movie".equals(parts.get(1))) target = "/movie/" + parts.get(2);
+                if ("tv".equals(parts.get(1))) target = "/series/" + parts.get(2);
+            }
+            web.evaluateJavascript("location.replace('" + ORIGIN + target + "')", null);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setMessage("Exit SaTzFlix?")
+                .setNegativeButton("Stay", null)
+                .setPositiveButton("Exit", (dialog, which) -> finish())
+                .show();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
