@@ -52,8 +52,11 @@ public final class PlayerActivity extends Activity {
             String line;
             while ((line = rules.readLine()) != null) {
                 if (line.startsWith("127.0.0.1 ") || line.startsWith("0.0.0.0 ")) {
-                    String host = line.split("\\s+")[1];
-                    blockedDomains.add(host);
+                    int start = line.indexOf(' ') + 1;
+                    while (start < line.length() && Character.isWhitespace(line.charAt(start))) start++;
+                    int end = start;
+                    while (end < line.length() && !Character.isWhitespace(line.charAt(end))) end++;
+                    if (end > start) blockedDomains.add(line.substring(start, end));
                 }
             }
             blockedDomains.add("a.wing.st");
@@ -235,11 +238,10 @@ public final class PlayerActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (fullscreen != null) closeFullscreen();
-        else if (pageFailed) navigateBack();
+        if (pageFailed) navigateBack();
         else web.evaluateJavascript("Boolean(window.satzflixUI && window.satzflixUI.back())", handled -> {
             if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
-            navigateBack();
+            if (fullscreen != null) closeFullscreen(); else navigateBack();
         });
     }
 

@@ -31,6 +31,7 @@
     [data-sf-saved=true]{color:#ffbc82!important}.sf-home-rows{display:flex!important;flex-direction:column}
   `;
   document.head.append(style);
+  if (tv) style.sheet.insertRule('[class*="backdrop-blur"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}');
   const sheet = document.createElement('dialog');
   sheet.className = 'sf-sheet';
   document.body.append(sheet);
@@ -112,13 +113,14 @@
   }, true);
   function sortHome() {
     if (location.pathname !== '/') return;
+    const order = read('order',choices[0]);
+    if (order === choices[0] && !document.querySelector('.sf-home-rows')) return;
     const headings = [...document.querySelectorAll('h2')];
     const trending = headings.find(h => h.textContent.trim() === 'Trending Movies');
     if (!trending) return;
     let container = trending.parentElement;
     while (container && ![...container.querySelectorAll('h2')].some(h => h.textContent.trim()==='Trending Series')) container=container.parentElement;
     if (!container || container===document.body) return;
-    const order = read('order',choices[0]);
     container.classList.toggle('sf-home-rows',order!==choices[0]);
     for (const row of container.children) {
       const caption = row.querySelector('h2')?.textContent.trim() || '';
@@ -167,15 +169,17 @@
     if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key) || e.defaultPrevented ||
        e.target.closest?.('input,textarea,select,[contenteditable=true],[role=slider]')) return;
     const scope=sheet.open?sheet:(document.querySelector('[role=dialog]:not([hidden])') ||document);
+    const rects=new Map();
     const nodes=[...scope.querySelectorAll('button:not(:disabled),a[href],input,[tabindex="0"]')].filter(n=>{
-      const r=n.getBoundingClientRect();const s=getComputedStyle(n);
-      return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';
+      const r=n.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(n).visibility==='hidden') return false;
+      rects.set(n,r);return true;
     });
     if(!nodes.length)return;
     const active=document.activeElement;
     let next=nodes[0];
     if(nodes.includes(active)){
-      const center=n=>{const r=n.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
+      const center=n=>{const r=rects.get(n);return [r.left+r.width/2,r.top+r.height/2]};
       const [x,y]=center(active),h=e.key==='ArrowLeft'||e.key==='ArrowRight',sign=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;
       let best=Infinity;next=null;
       for(const n of nodes){const [nx,ny]=center(n),along=sign*(h?nx-x:ny-y),cross=Math.abs(h?ny-y:nx-x);
@@ -186,19 +190,28 @@
   sheet.addEventListener('cancel', () => {
     if (sheet.getAttribute('aria-label') === 'Your home screen' && !read('order',null)) write('order',choices[0]);
   });
+  let menuOpener;
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('.player-root button[aria-label]');
+    if (b && !b.closest('[role="dialog"]')) menuOpener=b;
+  },true);
   function back() {
     if (preview) { finishPreview(false); return true; }
     if (sheet.open) { sheet.close(); return true; }
-    const menu = document.querySelector('.settings-popover[role="dialog"]');
+    const root = document.querySelector('.player-root');
+    const dialogs = root?.querySelectorAll('[role="dialog"], dialog[open]');
+    const menu = dialogs?.length ? dialogs[dialogs.length-1] : null;
     if (!menu) return false;
-    const panel = [...menu.querySelectorAll('.menu-slide-panel')].at(-1);
-    const parent = panel?.querySelector('.menu-back-btn');
-    const title = panel?.querySelector('.menu-title-left')?.textContent.trim();
-    const toggle = ['Subtitles','Settings','Servers'].includes(title)
-        ? document.querySelector('button[aria-label="' + title + '"]') : null;
-    const control = parent || toggle;
-    if (control) control.click();
-    return Boolean(control);
+    const panels = menu.querySelectorAll('.menu-slide-panel');
+    const panel = panels[panels.length-1];
+    const parent = panel?.querySelector('.menu-back-btn') || menu.querySelector('button[aria-label^="Back" i],button[aria-label^="Close" i]');
+    if (parent) parent.click();
+    else if (menuOpener?.isConnected && root.contains(menuOpener)) {
+      menuOpener.click();
+      menuOpener.focus({preventScroll:true});
+    } else if (menu.matches('dialog[open]')) menu.close();
+    else document.body.click();
+    return true;
   }
   let activating = null;
   let preview = null;
@@ -254,27 +267,44 @@
     }
     const panels = menu?.querySelectorAll('.menu-slide-panel');
     const scope = panels?.length ? panels[panels.length - 1] : menu || root;
+    const active = document.activeElement;
+    // Subtitle languages and tracks are single-column lists, including on TV.
+    // Adjacent rows are already in navigation order.
+    if (menu && scope.contains(active) && active.matches('.menu-link[data-sf-remote]') &&
+        (key === 'Up' || key === 'Down')) {
+      const adjacent = key === 'Down' ? active.nextElementSibling : active.previousElementSibling;
+      if (adjacent?.matches('button.menu-link:not(:disabled),label.menu-link') && adjacent.offsetHeight) {
+        active.removeAttribute('data-sf-remote');
+        adjacent.setAttribute('data-sf-remote','');
+        if (adjacent.tabIndex < 0) adjacent.tabIndex = -1;
+        adjacent.focus({preventScroll:true});
+        adjacent.scrollIntoView({block:'nearest',inline:'nearest'});
+        return;
+      }
+    }
+    if (key === 'Select' && active.hasAttribute('data-sf-remote') && scope.contains(active)) {
+      if (active !== timeline) {
+        activating = active;
+        try { active.click(); } finally { activating = null; }
+      }
+      return;
+    }
+    const rects=new Map();
     const controls = [...scope.querySelectorAll('button:not(:disabled),a[href],label.menu-link,[role="button"],input.slider-thumb[type=range]')].filter(n => {
       const r = n.getBoundingClientRect();
+      rects.set(n,r);
       return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'
           && !n.parentElement.closest('button');
     });
     if (!controls.length) return;
-    const active = document.activeElement;
     const focused = controls.includes(active) && active.hasAttribute('data-sf-remote');
-    if (focused && key === 'Select' && active === timeline) return;
-    if (focused && key === 'Select') {
-      activating = active;
-      try { active.click(); } finally { activating = null; }
-      return;
-    }
     let next = menu ? controls.find(n => n.matches('.menu-link')) : controls.find(n => n.ariaLabel === 'Picture in Picture'
         || n.getAttribute('aria-label') === 'Picture in Picture');
     next = next || controls[0];
     if (focused) {
       const horizontal = key === 'Left' || key === 'Right';
       const sign = key === 'Left' || key === 'Up' ? -1 : 1;
-      const center = n => { const r = n.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]; };
+      const center = n => { const r = rects.get(n); return [r.left+r.width/2,r.top+r.height/2]; };
       const [x,y] = center(active);
       let best = Infinity;
       next = active;

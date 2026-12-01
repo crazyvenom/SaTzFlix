@@ -47,7 +47,9 @@
     // The site's language button first mounts a submenu containing its native track controls.
     await new Promise(resolve => setTimeout(resolve, 100));
     const current = () => !signal.aborted && video.isConnected && path === location.href;
-    const rows = [...video.querySelectorAll('track')].filter(t => /^en(?:-|$)/i.test(t.srclang) && trackButton(t.label));
+    const labels = new Set([...document.querySelectorAll('button.menu-link .menu-link-title .truncate')]
+      .filter(n=>!n.closest('button').querySelector('img')).map(n=>n.textContent.trim()));
+    const rows = [...video.querySelectorAll('track')].filter(t => /^en(?:-|$)/i.test(t.srclang) && labels.has(t.label));
     if (!rows.length || !current()) return;
     const anchor = trackButton(rows[0].label);
     const status = document.createElement('p');
