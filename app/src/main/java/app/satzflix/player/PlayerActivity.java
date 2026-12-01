@@ -118,6 +118,8 @@ public final class PlayerActivity extends Activity {
         WebSettings prefs = web.getSettings();
         prefs.setJavaScriptEnabled(true);
         prefs.setDomStorageEnabled(true);
+        // The title-page Play tap opens a watch page that starts its video asynchronously.
+        prefs.setMediaPlaybackRequiresUserGesture(false);
         prefs.setAllowFileAccess(false);
         prefs.setAllowContentAccess(false);
         prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
