@@ -26,6 +26,8 @@
     .sf-prefs{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;border:1px solid #ffffff42;border-radius:50%;background:#161a1dbf;color:white;margin-inline:6px;vertical-align:middle;font-size:19px}
     :focus-visible{outline:3px solid #ffbc82!important;outline-offset:2px}
     .player-root [data-sf-remote]:focus{outline:3px solid #ffbc82!important;outline-offset:-2px;background-color:#583e28!important;color:white!important}
+    [data-sf-timeline]{outline:3px solid #ffbc82!important;outline-offset:-2px;border-radius:6px}
+    .sf-seek-preview{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);z-index:90;padding:8px 16px;background:#151515e8;color:white;border-radius:8px;font:600 16px/1.4 system-ui;white-space:nowrap;pointer-events:none}
     [data-sf-saved=true]{color:#ffbc82!important}.sf-home-rows{display:flex!important;flex-direction:column}
   `;
   document.head.append(style);
@@ -126,6 +128,8 @@
   }
   let prompted=false;
   function refresh() {
+    if (preview && (!preview.video.isConnected || preview.path !== location.href ||
+        preview.source !== preview.video.currentSrc)) finishPreview(false);
     const notice = document.getElementById('notice-title');
     if (notice?.textContent.trim() === 'Good news!') {
       const body = notice.closest('.notice-body');
@@ -183,6 +187,7 @@
     if (sheet.getAttribute('aria-label') === 'Your home screen' && !read('order',null)) write('order',choices[0]);
   });
   function back() {
+    if (preview) { finishPreview(false); return true; }
     if (sheet.open) { sheet.close(); return true; }
     const menu = document.querySelector('.settings-popover[role="dialog"]');
     if (!menu) return false;
@@ -196,14 +201,60 @@
     return Boolean(control);
   }
   let activating = null;
-  function remote(key) {
+  let preview = null;
+  function finishPreview(commit) {
+    const p = preview;
+    preview = null;
+    clearTimeout(p.timer);
+    p.label.remove();
+    if (!p.video.isConnected || p.source !== p.video.currentSrc || p.path !== location.href) return;
+    p.video.currentTime = commit ? p.target : p.start;
+    if (p.playing) p.video.play().catch(()=>{});
+  }
+  function scrub(video, root, direction, repeat) {
+    if (!Number.isFinite(video?.duration) || !video.seekable.length) return;
+    if (!preview) {
+      const label = element('div','');
+      label.className = 'sf-seek-preview';
+      root.append(label);
+      preview = {video,label,start:video.currentTime,target:video.currentTime,playing:!video.paused,
+        source:video.currentSrc,path:location.href,timer:0};
+      video.pause();
+    }
+    const p = preview;
+    const ranges = video.seekable;
+    const step = repeat > 20 ? 30 : 10;
+    p.target = Math.max(ranges.start(0),Math.min(ranges.end(ranges.length-1)-0.1,p.target+direction*step));
+    const seconds = Math.floor(p.target);
+    const time = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    p.label.textContent = time + '  ·  OK to confirm  ·  Back to cancel';
+    // Coalesce key repeats so the TV can decode a preview without queuing every position.
+    if (!p.timer) p.timer = setTimeout(function showFrame() {
+      p.timer = 0;
+      if (!video.isConnected || p.source !== video.currentSrc || p.path !== location.href) {
+        finishPreview(false); return;
+      }
+      if (video.seeking) { p.timer = setTimeout(showFrame,150); return; }
+      video.currentTime = p.target;
+    },180);
+  }
+  function remote(key,repeat=0) {
     const root = document.querySelector('.player-root');
     if (!root) return;
     root.dispatchEvent(new MouseEvent('mousemove', {bubbles:true}));
     const menu = root.querySelector('[role="dialog"]');
+    const timeline = root.querySelector('input.slider-thumb[type=range]');
+    if (preview && (!preview.video.isConnected || preview.path !== location.href ||
+        preview.source !== preview.video.currentSrc)) finishPreview(false);
+    if (!menu && timeline && (document.activeElement === timeline || preview)) {
+      if (key === 'Right' || key === 'Left') {
+        scrub(root.querySelector('video'),root,key === 'Right' ? 1 : -1,repeat); return;
+      }
+      if (preview) { finishPreview(key === 'Select'); if (key === 'Select') return; }
+    }
     const panels = menu?.querySelectorAll('.menu-slide-panel');
     const scope = panels?.length ? panels[panels.length - 1] : menu || root;
-    const controls = [...scope.querySelectorAll('button:not(:disabled),a[href],label.menu-link,[role="button"]')].filter(n => {
+    const controls = [...scope.querySelectorAll('button:not(:disabled),a[href],label.menu-link,[role="button"],input.slider-thumb[type=range]')].filter(n => {
       const r = n.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'
           && !n.parentElement.closest('button');
@@ -211,6 +262,7 @@
     if (!controls.length) return;
     const active = document.activeElement;
     const focused = controls.includes(active) && active.hasAttribute('data-sf-remote');
+    if (focused && key === 'Select' && active === timeline) return;
     if (focused && key === 'Select') {
       activating = active;
       try { active.click(); } finally { activating = null; }
@@ -236,6 +288,12 @@
       }
     }
     root.querySelector('[data-sf-remote]')?.removeAttribute('data-sf-remote');
+    root.querySelector('[data-sf-timeline]')?.removeAttribute('data-sf-timeline');
+    if (!menu && timeline && key === 'Up' && (!focused ||
+        active.getBoundingClientRect().top >= timeline.getBoundingClientRect().bottom - 4)) next = timeline;
+    if (!menu && timeline && active === timeline && key === 'Down')
+      next = controls.find(n=>n.getAttribute('aria-label')==='Subtitles') || next;
+    if (next === timeline) timeline.parentElement.setAttribute('data-sf-timeline','');
     next.setAttribute('data-sf-remote','');
     if (next.tabIndex < 0) next.tabIndex = -1;
     next.focus({preventScroll:true});

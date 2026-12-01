@@ -227,7 +227,7 @@ public final class PlayerActivity extends Activity {
             }
             if (event.getAction() == KeyEvent.ACTION_DOWN
                     && (!key.equals("Select") || event.getRepeatCount() == 0)) {
-                web.evaluateJavascript("window.satzflixUI?.remote('" + key + "')", null);
+                web.evaluateJavascript("window.satzflixUI?.remote('" + key + "'," + event.getRepeatCount() + ")", null);
             }
             return true;
         }
