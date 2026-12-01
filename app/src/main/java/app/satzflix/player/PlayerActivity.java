@@ -2,20 +2,29 @@ package app.satzflix.player;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.content.res.Configuration;
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
-import java.io.ByteArrayInputStream;
 import java.util.Locale;
 
 public final class PlayerActivity extends Activity {
     private static final String ORIGIN = "https://cinejoy.pk";
-    private static final String MOVIE = "/movie/1255833-whalefall-2026";
-    private static final String EPISODE = "/series/294607-trinity-2026";
-    private static final String[] BLOCKED = {"doubleclick.net", "googlesyndication.com",
-            "googleadservices.com", "adservice.google.com", "popads.net", "popcash.net", "a.wing.st"};
+    private final Set<String> blockedDomains = new HashSet<>();
+    private String enhancements;
+    private LinearLayout errorPanel;
+    private ProgressBar loading;
+    private boolean pageFailed;
+    private String retryUrl = ORIGIN + "/";
     private FrameLayout root;
     private LinearLayout page;
     private WebView web;
@@ -33,7 +42,34 @@ public final class PlayerActivity extends Activity {
             else v.setPadding(0, 0, 0, 0);
             return insets;
         });
-        home();
+        loadAssets();
+        open();
+        if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/");
+    }
+
+    private void loadAssets() {
+        try (BufferedReader rules = reader("adaway-hosts.txt"); BufferedReader ui = reader("satzflix.js")) {
+            String line;
+            while ((line = rules.readLine()) != null) {
+                if (line.startsWith("127.0.0.1 ") || line.startsWith("0.0.0.0 ")) {
+                    String host = line.split("\\s+")[1];
+                    blockedDomains.add(host);
+                }
+            }
+            blockedDomains.add("a.wing.st");
+            blockedDomains.add("doubleclick.net");
+            blockedDomains.add("googlesyndication.com");
+            StringBuilder script = new StringBuilder();
+            boolean tv = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)
+                    == Configuration.UI_MODE_TYPE_TELEVISION;
+            script.append("window.__satzflixTV=").append(tv).append(";\n");
+            while ((line = ui.readLine()) != null) script.append(line).append('\n');
+            enhancements = script.toString();
+        } catch (IOException e) { throw new IllegalStateException("Missing bundled assets", e); }
+    }
+
+    private BufferedReader reader(String asset) throws IOException {
+        return new BufferedReader(new InputStreamReader(getAssets().open(asset), StandardCharsets.UTF_8));
     }
 
     private int dp(int n) { return Math.round(getResources().getDisplayMetrics().density * n); }
@@ -46,53 +82,36 @@ public final class PlayerActivity extends Activity {
         return b;
     }
 
-    private void clearPage() {
-        closeFullscreen();
-        if (web != null) {
-            page.removeView(web);
-            web.stopLoading();
-            web.destroy();
-            web = null;
-        }
-        root.removeAllViews();
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        root.addView(page);
-    }
-
-    private void home() {
-        clearPage();
-        page.setPadding(dp(20), dp(16), dp(20), dp(8));
-        TextView title = new TextView(this);
-        title.setText("SaTzFlix");
-        title.setTextSize(36);
-        title.setTextColor(Color.rgb(255, 186, 128));
-        page.addView(title);
-        TextView intro = new TextView(this);
-        intro.setText("Phone playback test");
-        intro.setPadding(0, dp(4), 0, dp(12));
-        page.addView(intro);
-        page.addView(button("Browse Cinejoy", () -> open("/")));
-        page.addView(button("Movie: Whalefall", () -> open(MOVIE)));
-        page.addView(button("Series: Trinity", () -> open(EPISODE)));
-    }
-
     private static boolean allowedPage(Uri u) {
         return "https".equalsIgnoreCase(u.getScheme()) && "cinejoy.pk".equalsIgnoreCase(u.getHost())
                 && u.getUserInfo() == null && (u.getPort() == -1 || u.getPort() == 443);
     }
 
-    private static boolean blockedHost(Uri u) {
+    private boolean blockedHost(Uri u) {
         String host = u.getHost();
         if (host == null) return false;
         host = host.toLowerCase(Locale.ROOT);
-        for (String domain : BLOCKED) if (host.equals(domain) || host.endsWith("." + domain)) return true;
-        return false;
+        while (true) {
+            if (blockedDomains.contains(host)) return true;
+            int dot = host.indexOf('.');
+            if (dot < 0) return false;
+            host = host.substring(dot + 1);
+        }
     }
 
-    private void open(String path) {
-        clearPage();
-        page.addView(button("Back to SaTzFlix", this::home));
+    private WebResourceResponse filter(WebResourceRequest req) {
+        if (blockedHost(req.getUrl()) || (req.isForMainFrame() && !allowedPage(req.getUrl())))
+            return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", null,
+                    new ByteArrayInputStream(new byte[0]));
+        return null;
+    }
+
+    private void open() {
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page);
+        loading = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        page.addView(loading, new LinearLayout.LayoutParams(-1, dp(3)));
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         page.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -107,23 +126,37 @@ public final class PlayerActivity extends Activity {
         web.setDownloadListener((url, agent, disposition, mime, size) -> {});
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                return req.isForMainFrame() ? !allowedPage(req.getUrl()) : blockedHost(req.getUrl());
+                Uri destination = req.getUrl();
+                if (req.isForMainFrame() || req.hasGesture()) return !allowedPage(destination);
+                return !"https".equalsIgnoreCase(destination.getScheme()) || blockedHost(destination);
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
-                if (blockedHost(req.getUrl()) || (req.isForMainFrame() && !allowedPage(req.getUrl())))
-                    return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", null,
-                            new ByteArrayInputStream(new byte[0]));
-                return null;
+                return filter(req);
             }
             @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
-                if (!allowedPage(Uri.parse(url))) { v.stopLoading(); home(); }
+                if (!allowedPage(Uri.parse(url))) { v.stopLoading(); showFailure(); return; }
+                retryUrl = url;
+                pageFailed = false;
+                if (errorPanel != null) errorPanel.setVisibility(View.GONE);
+                v.setVisibility(View.VISIBLE);
+                loading.setVisibility(View.VISIBLE);
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                loading.setVisibility(View.GONE);
+                if (!pageFailed && allowedPage(Uri.parse(url))) v.evaluateJavascript(enhancements, null);
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) Toast.makeText(PlayerActivity.this,
-                        "Page could not load. Return to SaTzFlix to retry.", Toast.LENGTH_LONG).show();
+                if (req.isForMainFrame()) showFailure();
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest req, WebResourceResponse res) {
+                if (req.isForMainFrame() && res.getStatusCode() >= 400) showFailure();
             }
         });
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest req) { return filter(req); }
+        });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onProgressChanged(WebView v, int progress) { loading.setProgress(progress); }
             @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture,
                                                      android.os.Message result) { return false; }
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -138,7 +171,28 @@ public final class PlayerActivity extends Activity {
             }
             @Override public void onHideCustomView() { closeFullscreen(); }
         });
-        web.loadUrl(ORIGIN + path);
+        web.requestFocus();
+    }
+
+    private void showFailure() {
+        pageFailed = true;
+        closeFullscreen();
+        web.setVisibility(View.GONE);
+        loading.setVisibility(View.GONE);
+        if (errorPanel == null) {
+            errorPanel = new LinearLayout(this);
+            errorPanel.setOrientation(LinearLayout.VERTICAL);
+            errorPanel.setGravity(Gravity.CENTER);
+            errorPanel.setPadding(dp(24), dp(16), dp(24), dp(16));
+            TextView message = new TextView(this);
+            message.setText("SaTzFlix couldn?t load this page. Check your connection and try again.");
+            errorPanel.addView(message);
+            errorPanel.addView(button("Retry", () -> web.loadUrl(retryUrl)));
+            errorPanel.addView(button("Home", () -> web.loadUrl(ORIGIN + "/")));
+            page.addView(errorPanel, new LinearLayout.LayoutParams(-1,-1));
+        }
+        errorPanel.setVisibility(View.VISIBLE);
+        errorPanel.getChildAt(1).requestFocus();
     }
 
     private void closeFullscreen() {
@@ -155,15 +209,23 @@ public final class PlayerActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (fullscreen != null) closeFullscreen();
-        else if (web != null && web.canGoBack()) web.goBack();
-        else if (web != null) home();
-        else super.onBackPressed();
+        else if (pageFailed) {
+            if (web.canGoBack()) web.goBack(); else finish();
+        } else web.evaluateJavascript("Boolean(window.satzflixUI && window.satzflixUI.back())", handled -> {
+            if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
+            if (web.canGoBack()) web.goBack(); else finish();
+        });
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (web != null && !pageFailed) web.saveState(state);
     }
     @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
     @Override protected void onDestroy() {
         closeFullscreen();
         if (web != null) { page.removeView(web); web.destroy(); web = null; }
+        ServiceWorkerController.getInstance().setServiceWorkerClient(null);
         super.onDestroy();
     }
 }

@@ -1,21 +1,32 @@
-# SaTzFlix
+﻿# SaTzFlix
 
-A phone and TV design preview for browsing Cinejoy's public catalog. Open [the preview](design-preview/index.html) in a local browser after downloading or cloning this repository. Catalog artwork loads over the internet.
+SaTzFlix 1.0 is a sideloadable Android app for phones and Android TV. It opens Cinejoy’s live homepage and in-app player, with a local shared watchlist, first-run preferences, and remote focus navigation. The catalog comes from the live website, so new titles can appear without an APK update. Playback and title availability depend on Cinejoy and its providers.
 
-The preview includes first-run preferences, search, a single watchlist per installation, and an in-page player with a CC0 sample clip from [MDN](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4). The catalog is a snapshot. The preview does not stream Cinejoy titles.
+## Using the app
 
-## Playback requirements
+- On first launch, choose Cinejoy order, Movies first, or Shows first. Select the preferences button beside the SaTzFlix logo to change it later.
+- Browse Home, Movies, Shows, and providers or use Search. On a title page, use its list button to save or remove the title. My List is shared on this installation and persists across launches.
+- Select Play or an episode to open Cinejoy’s player. Back dismisses an app dialog, exits fullscreen, or goes to the preceding page. The Android TV launcher entry supports a remote; web controls can vary by player and device.
+- The APK restricts top-level navigation to Cinejoy HTTPS pages, declines new windows and downloads, and uses a bundled advertising and tracking host list. First-party overlays and ads embedded in video can still appear. The list is packaged at build time. Refreshing it requires a new build.
 
-Use Cinejoy's player controls inside SaTzFlix. Keep the full catalog and prevent playback taps from opening external websites or apps. Separate ads and pop-ups are excluded. Ads stitched into the video are accepted.
+## Build and install
 
-Two short browser tests confirmed playback startup for Whalefall and Trinity S1E1. An Android phone playback-test APK now builds. The tester reported that the APK worked in MuMu Player instance 0. Physical phone and Android TV playback remain untested. During that MuMu test, the tester saw no separate ads, pop-ups, or links that opened another app. The titles, controls exercised, and session length were not specified.
+Use JDK 17, the Android SDK with Platform 35, and the checked-in Gradle wrapper. From the repository root run:
 
-[Phone layout](design-preview/Phone-preview.png) · [TV layout](design-preview/TV-preview.png) · [First-run screen](design-preview/First-run-preview.png)
+~~~sh
+./gradlew :app:assembleSideload :app:lintSideload
+~~~
 
-## Android phone playback test
+On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/sideload/app-sideload.apk`. Version 1.0.0 uses package `app.satzflix.player`, version code 2, and requires Android 8.0 or newer. The sideload build disables debugging and uses the local Android debug signing identity to preserve upgrades from the earlier playback-test APK built on the same computer. A build on a different computer needs the same signing key to update it. A Play Store release needs a separate release-signing and distribution setup.
 
-Build with JDK 17, Android SDK Platform 35, and the Gradle wrapper: `./gradlew :app:assembleDebug` (Windows: `gradlew.bat :app:assembleDebug`). The signed debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+## Verification
 
-The test launcher opens Cinejoy's public catalog or either test title in an Android WebView. It uses Cinejoy's own controls. New windows and external app launches are disabled. A small host denylist covers selected advertising and tracking domains. Coverage of separate ads and overlays remains unverified. This build does not include uBlock Origin. The native build exercises playback before integrating the custom home and shared watchlist from the design preview.
+- The original 0.1 prototype was tested by its owner in MuMu instance 0. The tester reported successful playback and saw no separate ads, pop-ups, or external launches in that session.
+- For 1.0, browser integration checks exercised the actual bundled interface script against the public catalog in phone and TV viewport sizes. They covered preferences, shared-list selection and playback from a saved title, Movies and Shows navigation, search, episode selection, remote-style focus, seeking and fullscreen. Browser checks do not establish compatibility on physical Android devices.
+- Android packaging, manifest, lint and signature checks are independent of those playback tests. Physical Android phone and TV testing of 1.0 remains pending.
 
-On the phone, open **Movie: Whalefall**, tap Play, seek forward, enter fullscreen, and press Back. Then open **Series: Trinity**, play episode 1, and switch to episode 2. Report the phone model, Android version, and the first action that fails or opens an unexpected page.
+## Credits and preview
+
+The bundled [AdAway hosts list](https://adaway.org/hosts.txt) is distributed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Its source header and contributor credits are included in the asset. The Android app adds a few explicit host rules.
+
+The earlier [browser design preview](design-preview/index.html) uses a catalog snapshot and a [CC0 sample video](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4). [Phone mockup](design-preview/Phone-preview.png) · [TV mockup](design-preview/TV-preview.png).

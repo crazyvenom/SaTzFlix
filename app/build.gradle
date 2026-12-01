@@ -3,11 +3,19 @@ plugins { id 'com.android.application' }
 android {
     namespace 'app.satzflix.player'
     compileSdk 35
+    buildTypes {
+        sideload {
+            initWith release
+            // Keep updates compatible with the APK used for the first playback test.
+            signingConfig signingConfigs.debug
+            debuggable false
+        }
+    }
     defaultConfig {
         applicationId 'app.satzflix.player'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0-test'
+        versionCode 2
+        versionName '1.0.0'
     }
 }
