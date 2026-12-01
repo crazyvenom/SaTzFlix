@@ -210,6 +210,30 @@ public final class PlayerActivity extends Activity {
         cb.onCustomViewHidden();
     }
 
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (web != null && !pageFailed && web.getUrl() != null
+                && web.getUrl().startsWith(ORIGIN + "/watch/")
+                && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)
+                    == Configuration.UI_MODE_TYPE_TELEVISION) {
+            String key;
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_LEFT: key = "Left"; break;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: key = "Right"; break;
+                case KeyEvent.KEYCODE_DPAD_UP: key = "Up"; break;
+                case KeyEvent.KEYCODE_DPAD_DOWN: key = "Down"; break;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER: key = "Select"; break;
+                default: return super.dispatchKeyEvent(event);
+            }
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && (!key.equals("Select") || event.getRepeatCount() == 0)) {
+                web.evaluateJavascript("window.satzflixUI?.remote('" + key + "')", null);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     @Override public void onBackPressed() {
         if (fullscreen != null) closeFullscreen();
         else if (pageFailed) navigateBack();

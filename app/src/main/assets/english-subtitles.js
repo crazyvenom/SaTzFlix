@@ -101,9 +101,8 @@
         : 'English selected · timing unconfirmed. Choose any track to override.';
   }
   document.addEventListener('click', event => {
-    if (!event.isTrusted) return;
     const button = event.target.closest?.('button');
-    if (!button) return;
+    if (!button || (!event.isTrusted && !window.satzflixUI?.isRemoteActivation(button))) return;
     cancel();
     const video = document.querySelector('video');
     if (!video || !location.pathname.startsWith('/watch/') ||

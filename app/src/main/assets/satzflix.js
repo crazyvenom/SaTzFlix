@@ -25,6 +25,7 @@
     .sf-sheet [aria-pressed=true]{color:#18191a;background:#ffbc82}.sf-row{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #374047;padding:5px 0}.sf-row a{background:none;margin-left:0;padding-left:0}
     .sf-prefs{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;border:1px solid #ffffff42;border-radius:50%;background:#161a1dbf;color:white;margin-inline:6px;vertical-align:middle;font-size:19px}
     :focus-visible{outline:3px solid #ffbc82!important;outline-offset:2px}
+    .player-root [data-sf-remote]:focus{outline:3px solid #ffbc82!important;outline-offset:-2px;background-color:#583e28!important;color:white!important}
     [data-sf-saved=true]{color:#ffbc82!important}.sf-home-rows{display:flex!important;flex-direction:column}
   `;
   document.head.append(style);
@@ -194,6 +195,52 @@
     if (control) control.click();
     return Boolean(control);
   }
-  window.satzflixUI={back,preferences:preferenceSheet};
+  let activating = null;
+  function remote(key) {
+    const root = document.querySelector('.player-root');
+    if (!root) return;
+    root.dispatchEvent(new MouseEvent('mousemove', {bubbles:true}));
+    const menu = root.querySelector('[role="dialog"]');
+    const panels = menu?.querySelectorAll('.menu-slide-panel');
+    const scope = panels?.length ? panels[panels.length - 1] : menu || root;
+    const controls = [...scope.querySelectorAll('button:not(:disabled),a[href],label.menu-link,[role="button"]')].filter(n => {
+      const r = n.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'
+          && !n.parentElement.closest('button');
+    });
+    if (!controls.length) return;
+    const active = document.activeElement;
+    const focused = controls.includes(active) && active.hasAttribute('data-sf-remote');
+    if (focused && key === 'Select') {
+      activating = active;
+      try { active.click(); } finally { activating = null; }
+      return;
+    }
+    let next = menu ? controls.find(n => n.matches('.menu-link')) : controls.find(n => n.ariaLabel === 'Picture in Picture'
+        || n.getAttribute('aria-label') === 'Picture in Picture');
+    next = next || controls[0];
+    if (focused) {
+      const horizontal = key === 'Left' || key === 'Right';
+      const sign = key === 'Left' || key === 'Up' ? -1 : 1;
+      const center = n => { const r = n.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]; };
+      const [x,y] = center(active);
+      let best = Infinity;
+      next = active;
+      for (const n of controls) {
+        const [nx,ny] = center(n);
+        const along = sign * (horizontal ? nx-x : ny-y);
+        const cross = Math.abs(horizontal ? ny-y : nx-x);
+        if (along <= 2 || along < cross * .6) continue;
+        const score = along + 4 * cross;
+        if (score < best) { best = score; next = n; }
+      }
+    }
+    root.querySelector('[data-sf-remote]')?.removeAttribute('data-sf-remote');
+    next.setAttribute('data-sf-remote','');
+    if (next.tabIndex < 0) next.tabIndex = -1;
+    next.focus({preventScroll:true});
+    if (menu) next.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  window.satzflixUI={back,remote,preferences:preferenceSheet,isRemoteActivation:n=>activating===n};
   refresh();
 })();

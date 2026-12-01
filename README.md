@@ -17,7 +17,7 @@ Use JDK 17, the Android SDK with Platform 35, and the checked-in Gradle wrapper.
 ./gradlew :app:assembleSideload :app:lintSideload
 ~~~
 
-On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/sideload/app-sideload.apk`. Version 1.0.4 uses package `app.satzflix.player`, version code 6, and requires Android 8.0 or newer. The sideload build disables debugging and uses the local Android debug signing identity to preserve upgrades from the earlier playback-test APK built on the same computer. A build on a different computer needs the same signing key to update it. A Play Store release needs a separate release-signing and distribution setup.
+On Windows use `gradlew.bat`. The output is `app/build/outputs/apk/sideload/app-sideload.apk`. Version 1.0.5 uses package `app.satzflix.player`, version code 7, and requires Android 8.0 or newer. The sideload build disables debugging and uses the local Android debug signing identity to preserve upgrades from the earlier playback-test APK built on the same computer. A build on a different computer needs the same signing key to update it. A Play Store release needs a separate release-signing and distribution setup.
 
 ## Verification
 
